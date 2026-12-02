@@ -10,4 +10,4 @@ judgment and prose: fable high
 arena runners: fable high, opus high
 arena cross-judge pool: opus high, fable high
 swarm workers: inherit-parent
-interrogate reviewers: fable high, opus high
+interrogate reviewers: fable high

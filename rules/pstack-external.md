@@ -1,6 +1,6 @@
 # pstack 的外部席位（GPT / Gemini，经本机 CLI）
 
-跑 `/pstack:*` 的方案和 review 面板、例行小改、结果验证时适用。云端会话没有这些 CLI，也不适用，照 `pstack-models.md` 那一行跑。
+跑 `/pstack:*` 的方案和 review 面板、例行小改、结果验证、读大文件和调研时适用。云端会话没有这些 CLI，也不适用，照 `pstack-models.md` 那一行跑。
 
 pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等于没换家。下面的席位不走那条，改用 `~/.claude/pstack-ext/seat.py` 调本机 CLI（T3 Code 装在 `~/.t3/tools` 下的 Codex 和 Antigravity，复用它们的登录）。
 
@@ -10,7 +10,7 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 
 - `arena runners`：加 `gpt-6.2-astra max`、`gemini-4-carbon high`
 - `arena cross-judge pool`：`gpt-6.2-astra max`、`gemini-4-carbon high`。只派一个，照下面「arena 裁判」
-- `interrogate reviewers`：不加外部席位，只派 `pstack-models.md` 那一行的 Claude 席位，也不套下面「去掉写它的那一家」（不然审 Claude 写的代码一个席位都不剩）
+- `interrogate reviewers`：`gpt-6.2-astra max`、`gemini-4-carbon high`，加 `pstack-models.md` 那一行的一个 Claude 席位（`fable high`）。审 Claude 写的代码时照下面「家族」去掉 Fable，只剩两个外部席位；审设计、方案时保留（2026-12-02 用户定）
 - poteto-mode 的「Diverse review and design panels」：同 `arena runners`
 
 写代码的角色（feature、bug-fix、perf-issue、hillclimb 等）不加外部席位。Feature 第 4 步用 arena 写实现时同样不加：arena runners 只派 Claude 席位。
@@ -23,6 +23,14 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 - 结果验证（poteto-mode 的 Verification，原来跟 `swarm workers` 同一个模型）：`gemini-4-neon high`，`--cwd` 是被验分支的独立 worktree。要在 Browser pane 或 iOS Simulator 里操作的验证，席位做不了，由主线程做。
 
 两者都照下面的 brief、派发、退出码走。
+
+## 读大文件、日志、调研
+
+主线程不自己读大文件、长日志，也不自己做多文件调研；交给外部席位读，主线程只收摘要（2026-12-02 用户定）：
+
+- `gpt-6.2-sol high`，默认只读，`--cwd` 用要读的仓库即可。掉线时换 `gemini-4-hydrogen high`（`--cwd` 照下面 Gemini 的隔离要求），这是本角色的顺位，不算擅自换家族。
+- brief 要求每条结论附 `文件:行号`；主线程对会据此行动的结论抽查一两条再用。
+- 掉线（两个都没出结果）时主线程自己读，汇报里写明。
 
 ## 家族
 
@@ -57,6 +65,9 @@ python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-carbon --effort hig
 # 例行小改、结果验证
 python3 ~/.claude/pstack-ext/seat.py gpt    --model gpt-6.2-sol     --effort xhigh --write --cwd <它的 worktree> --brief <brief 文件> --out <结果文件>
 python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-neon   --effort high  --cwd <被验分支的 worktree> --brief <brief 文件> --out <结果文件>
+# 读大文件、日志、调研
+python3 ~/.claude/pstack-ext/seat.py gpt    --model gpt-6.2-sol       --effort high --cwd <仓库> --brief <brief 文件> --out <结果文件>
+python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-hydrogen --effort high --cwd <worktree 或无 .git 副本> --brief <brief 文件> --out <结果文件>
 ```
 
 跑完读 `--out` 的文件，它就是这个席位的交付。脚本最后会打印 `--cwd` 的 `git status`。
