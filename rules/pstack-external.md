@@ -11,7 +11,7 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 - `arena runners`：加 `gpt-6.2-astra max`、`gemini-4-carbon high`
 - `arena cross-judge pool`：`gpt-6.2-astra max`、`gemini-4-carbon high`。只派一个，照下面「arena 裁判」
 - `interrogate reviewers`：`gpt-6.2-astra max`、`gemini-4-carbon high`，加 `pstack-models.md` 那一行的一个 Claude 席位（`fable high`）。审 Claude 写的代码时照下面「家族」去掉 Fable，只剩两个外部席位；审设计、方案时保留（2026-12-02 用户定）
-- poteto-mode 的「Diverse review and design panels」：同 `arena runners`
+- poteto-mode 的「Diverse review and design panels」：同 `interrogate reviewers`，不再用 `arena runners` 那一行的 Claude 席位。审 Claude 写的代码时只派两个外部席位；审设计、方案时加一个 `fable high`（2026-12-02 用户定）
 
 写代码的角色（feature、bug-fix、perf-issue、hillclimb 等）不加外部席位。Feature 第 4 步用 arena 写实现时同样不加：arena runners 只派 Claude 席位。
 
