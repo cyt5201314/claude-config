@@ -72,6 +72,8 @@ python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-hydrogen --effort h
 
 跑完读 `--out` 的文件，它就是这个席位的交付。脚本最后会打印 `--cwd` 的 `git status`。
 
+在 Orca 里（有 `ORCA_CLI_COMMAND`）且 `~/.claude/pstack-ext/orca.json` 的 `enabled` 为 true 时，`seat.py` 自己把 CLI 放进一个 Orca 终端标签（标题 `seat <家> <模型> <档位>`）跑，调用方式、`--out`、退出码、stderr 都不变，照常派发即可；`keep_terminal` 定跑完后标签留不留（`on_failure` / `always` / `never`）。Orca 开不了标签时自动退回原来的方式跑。Orca 之外不受影响。
+
 自己的活做完、只剩等席位时，用 Bash 前台跑 `python3 ~/.claude/hooks/wait-background-seats.py --wait`（timeout 600000，不加 `run_in_background`）：最多等 570 秒，说还有席位在跑就再跑一次，都退出后读 `--out`。不要结束这一轮去等：app 在这一轮停下时就把侧栏标成空闲，Stop hook 里 hold 住也不显示进行中（2026-11-28 实测）。忘了的话 Stop hook（`hooks/wait-background-seats.py`）会拦下这次停止，提示你照上面跑。
 
 - **GPT 默认只读**：能读文件、跑命令，写不了（Codex `read-only` 沙箱，2026-11-19 实测拦住了写文件）。裁判和只看代码的审查用默认；要自己写产物的席位（如 arena runner）加 `--write`，这时 `--cwd` 必须是它自己的 worktree。
