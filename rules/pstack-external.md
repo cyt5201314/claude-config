@@ -1,6 +1,6 @@
 # pstack 的外部席位（GPT / Gemini，经本机 CLI）
 
-跑 `/pstack:*` 的方案和 review 面板时适用。云端会话没有这些 CLI，也不适用。
+跑 `/pstack:*` 的方案和 review 面板、例行小改、结果验证时适用。云端会话没有这些 CLI，也不适用，照 `pstack-models.md` 那一行跑。
 
 pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等于没换家。下面的席位不走那条，改用 `~/.claude/pstack-ext/seat.py` 调本机 CLI（T3 Code 装在 `~/.t3/tools` 下的 Codex 和 Antigravity，复用它们的登录）。
 
@@ -13,7 +13,16 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 - `interrogate reviewers`：不加外部席位，只派 `pstack-models.md` 那一行的 Claude 席位，也不套下面「去掉写它的那一家」（不然审 Claude 写的代码一个席位都不剩）
 - poteto-mode 的「Diverse review and design panels」：同 `arena runners`
 
-写代码的角色（feature、bug-fix、swarm workers 等）不加外部席位。Feature 第 4 步用 arena 写实现时同样不加：arena runners 只派 Claude 席位；外部席位只进出方案 / 设计 / 审查的面板。
+写代码的角色（feature、bug-fix、perf-issue、hillclimb 等）不加外部席位。Feature 第 4 步用 arena 写实现时同样不加：arena runners 只派 Claude 席位。
+
+## 例行小改和结果验证
+
+这两个角色整个换成外部席位，不再跑 `pstack-models.md` 里的 `swarm workers: inherit-parent`（2026-12-02 用户定）：
+
+- 例行、机械的小改（poteto-mode 的 trivial mechanical edits，即 `swarm workers`）：`gpt-6.2-sol xhigh`，加 `--write`，`--cwd` 是它自己的 worktree，commit 在自己分支上。
+- 结果验证（poteto-mode 的 Verification，原来跟 `swarm workers` 同一个模型）：`gemini-4-neon high`，`--cwd` 是被验分支的独立 worktree。要在 Browser pane 或 iOS Simulator 里操作的验证，席位做不了，由主线程做。
+
+两者都照下面的 brief、派发、退出码走。
 
 ## 家族
 
@@ -21,7 +30,7 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 
 ## 档位
 
-- 非 Claude 的行写的是最终档位，不套 poteto-mode「判断降一档、例行降两档」的调整。唯一例外：极难任务可升一档（GPT `max` → `ultra`）。
+- 非 Claude 的行写的是最终档位，不套 poteto-mode「判断降一档、例行降两档、最难升一档」的调整。极难任务也不升档：不把 GPT 升到 `ultra`，外部席位照列出的档位跑，Gemini 用 `gemini-4-carbon high`（2026-12-02 用户定）。
 - GPT 与 Claude 档位不等价：GPT `max` ≈ Claude high～xhigh，GPT `xhigh` ≈ Claude medium。
 - Claude（Fable / Opus）的档位上限照 `~/.claude/rules/pstack-effort.md`。
 
@@ -45,6 +54,9 @@ brief 写成文件（放 scratchpad），再用 Bash 跑，`run_in_background: t
 ```bash
 python3 ~/.claude/pstack-ext/seat.py gpt    --model gpt-6.2-astra   --effort max  --cwd <目录> --brief <brief 文件> --out <结果文件>
 python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-carbon --effort high --cwd <目录> --brief <brief 文件> --out <结果文件>
+# 例行小改、结果验证
+python3 ~/.claude/pstack-ext/seat.py gpt    --model gpt-6.2-sol     --effort xhigh --write --cwd <它的 worktree> --brief <brief 文件> --out <结果文件>
+python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-neon   --effort high  --cwd <被验分支的 worktree> --brief <brief 文件> --out <结果文件>
 ```
 
 跑完读 `--out` 的文件，它就是这个席位的交付。脚本最后会打印 `--cwd` 的 `git status`。
@@ -59,4 +71,4 @@ python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-carbon --effort hig
 
 `0` 成功；`2` 参数或隔离检查不过；`4` 找不到 CLI；`5` CLI 报错（登录、额度、模型名）；`6` 超时（默认 1500 秒，`--timeout` 改）。
 
-`5` 且 stderr 显示是模型或额度错误：先换同家族备选重跑（`gpt-6.2-astra` ↔ `gpt-6.2-sol`）。`4`、`6`、其他原因的 `5`，或换了还失败：这个席位算掉线，照 pstack 的掉线规则继续（arena 至少留两个 runner），并在汇报里写明哪一家没出结果和退出码。不擅自换到别的家族，不用 Claude 顶替后说成外部席位。
+`5` 且 stderr 显示是模型或额度错误：先换同家族备选重跑（`gpt-6.2-astra` ↔ `gpt-6.2-sol`，`gemini-4-carbon` ↔ `gemini-4-neon`）。`4`、`6`、其他原因的 `5`，或换了还失败：这个席位算掉线，照 pstack 的掉线规则继续（arena 至少留两个 runner），并在汇报里写明哪一家没出结果和退出码。不擅自换到别的家族，不用 Claude 顶替后说成外部席位。例行小改和结果验证的席位掉线时，这一步退回 `pstack-models.md` 那一行（主会话模型）做，汇报里写明是退回 Claude 做的。
