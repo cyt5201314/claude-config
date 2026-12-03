@@ -1,6 +1,6 @@
 # pstack 的外部席位（GPT / Gemini，经本机 CLI）
 
-跑 `/pstack:*` 的方案和 review 面板、例行小改、结果验证、读大文件和调研时适用。云端会话没有这些 CLI，也不适用，照 `pstack-models.md` 那一行跑。
+跑 `/pstack:*` 的方案和 review 面板、例行小改、结果验证、`/swarm` 的 worker、读大文件和调研时适用。云端会话没有这些 CLI，也不适用，照 `pstack-models.md` 那一行跑。
 
 pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等于没换家。下面的席位不走那条，改用 `~/.claude/pstack-ext/seat.py` 调本机 CLI（T3 Code 装在 `~/.t3/tools` 下的 Codex 和 Antigravity，复用它们的登录）。
 
@@ -21,8 +21,9 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 
 - 例行、机械的小改（poteto-mode 的 trivial mechanical edits，即 `swarm workers`）：`gpt-6.2-sol xhigh`，加 `--write`，`--cwd` 是它自己的 worktree，commit 在自己分支上。
 - 结果验证（poteto-mode 的 Verification，原来跟 `swarm workers` 同一个模型）：`gemini-4-neon high`，`--cwd` 是被验分支的独立 worktree。要在 Browser pane 或 iOS Simulator 里操作的验证，席位做不了，由主线程做。
+- `/swarm` 的 worker（2026-12-03 用户定）：按 worker 的活分。要改文件的照「例行小改」，用 `gpt-6.2-sol xhigh`；只检查、测量、复现、不改文件的照「结果验证」，用 `gemini-4-neon high`。一个 worker 既改又验就算改文件。要在 Browser pane 或 iOS Simulator 里操作的 worker 由主线程做。
 
-两者都照下面的 brief、派发、退出码走。
+以上都照下面的 brief、派发、退出码走。
 
 ## 读大文件、日志、调研
 
