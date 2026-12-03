@@ -25,6 +25,7 @@ touch "$STUB_CALLED"
 if [ "$STUB_MODE" = hang ]; then sleep 60 & echo $! > "$STUB_PID"; wait; fi
 if [ "$STUB_MODE" = orphan ]; then sleep 60 & echo $! > "$STUB_PID"; exit 0; fi
 cat >/dev/null
+if [ -n "$STUB_COMMIT_MSG" ]; then git -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$STUB_COMMIT_MSG"; fi
 while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
 echo STUB_GPT > "$out"
 """
@@ -138,6 +139,15 @@ def main():
         allowed("gemini runs in a folder with no repo", "gemini", "--cwd", plain, *base, expect="STUB_GEMINI")
         allowed("gpt --write runs in a linked worktree", "gpt", "--cwd", tree, *base, "--write", expect="STUB_GPT")
         allowed("gpt read-only runs in a primary checkout", "gpt", "--cwd", repo, *base, expect="STUB_GPT")
+
+        out.unlink(missing_ok=True)
+        r = seat("gpt", "--cwd", tree, *base, "--write", env={**stub, "STUB_COMMIT_MSG": "fix add"})
+        check("a seat commit without 验证/回滚 lines exits 7 and names it, --out kept",
+              r.returncode == 7 and "fix add" in r.stderr and out.is_file() and "STUB_GPT" in out.read_text(),
+              f"exit {r.returncode}\n{r.stdout}{r.stderr}")
+        r = seat("gpt", "--cwd", tree, *base, "--write",
+                 env={**stub, "STUB_COMMIT_MSG": "fix add\n\nVerified: ran calc\nRollback: git revert"})
+        check("a seat commit with 验证/回滚 lines passes", r.returncode == 0, f"exit {r.returncode}\n{r.stdout}{r.stderr}")
 
         proc = subprocess.Popen(
             [sys.executable, str(SEAT), "gemini", "--cwd", str(tree), *map(str, base)],

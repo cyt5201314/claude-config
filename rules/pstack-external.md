@@ -83,6 +83,8 @@ python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-hydrogen --effort h
 
 ## 退出码
 
-`0` 成功；`2` 参数或隔离检查不过；`4` 找不到 CLI；`5` CLI 报错（登录、额度、模型名）；`6` 超时（默认 1500 秒，`--timeout` 改）。
+`0` 成功；`2` 参数或隔离检查不过；`4` 找不到 CLI；`5` CLI 报错（登录、额度、模型名）；`6` 超时（默认 1500 秒，`--timeout` 改）；`7` 席位做了 commit，但 message 缺验证 / 回滚行（`--out` 照常写好）。
+
+`7` 不算掉线：席位的产出照常用，主线程合入前把 stderr 列出的提交改写成带 `Verified:` / `Rollback:` 行的 message（2026-12-03 用户定）。
 
 `5` 且 stderr 显示是模型或额度错误：先换同家族备选重跑（`gpt-6.2-astra` ↔ `gpt-6.2-sol`，`gemini-4-carbon` ↔ `gemini-4-neon`）。`4`、`6`、其他原因的 `5`，或换了还失败：这个席位算掉线，照 pstack 的掉线规则继续（arena 至少留两个 runner），并在汇报里写明哪一家没出结果和退出码。不擅自换到别的家族，不用 Claude 顶替后说成外部席位。例行小改和结果验证的席位掉线时，这一步退回 `pstack-models.md` 那一行（主会话模型）做，汇报里写明是退回 Claude 做的。

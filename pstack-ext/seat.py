@@ -8,7 +8,8 @@ T3 Code installed under ~/.t3; nothing here stores credentials.
     seat.py gemini --model gemini-4-carbon --effort high --cwd DIR --brief FILE --out FILE
 
 Exit codes: 0 ok, 2 usage or isolation guard, 4 CLI not found, 5 the CLI
-failed (auth, quota, bad model), 6 timeout.
+failed (auth, quota, bad model), 6 timeout, 7 the seat made commits whose
+message lacks the 验证/回滚 lines (--out is still written).
 
 Inside Orca (ORCA_CLI_COMMAND set) with orca.json "enabled", the CLI runs in a
 visible Orca terminal tab instead; this process still waits for it, so --out,
@@ -22,6 +23,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -30,7 +32,10 @@ T3_TOOLS = Path.home() / ".t3" / "tools"
 ORCA_CONFIG = Path(__file__).resolve().with_name("orca.json")
 KEEP_TERMINAL = ("always", "on_failure", "never")
 
-EXIT_USAGE, EXIT_NO_CLI, EXIT_FAILED, EXIT_TIMEOUT = 2, 4, 5, 6
+EXIT_USAGE, EXIT_NO_CLI, EXIT_FAILED, EXIT_TIMEOUT, EXIT_COMMIT_MESSAGE = 2, 4, 5, 6, 7
+# The same check Claude Code's PreToolUse hook and the cloud commit-msg hook run;
+# a CLI seat commits outside both, so seat.py runs it on what the seat committed.
+COMMIT_CHECK = Path(__file__).resolve().parent.parent / "hooks" / "require-commit-verify-rollback.py"
 
 # Set when this process is the copy running inside an Orca terminal: its result
 # goes to this file for the waiting outer process.
@@ -85,6 +90,29 @@ def git(cwd, *args):
         ["git", "-C", str(cwd), *args],
         capture_output=True, text=True, env={**env, "LC_ALL": "C"},
     )
+
+
+def head(cwd):
+    result = git(cwd, "rev-parse", "--verify", "-q", "HEAD")
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def unlabeled_commits(cwd, before):
+    """Subjects of commits made since `before` that COMMIT_CHECK refuses."""
+    after = head(cwd)
+    if after is None or after == before:
+        return []
+    shas = git(cwd, "rev-list", after, *([f"^{before}"] if before else [])).stdout.split()
+    refused = []
+    with tempfile.TemporaryDirectory() as tmp:
+        message_file = Path(tmp) / "msg"
+        for sha in shas:
+            message = git(cwd, "log", "-1", "--format=%B", sha).stdout
+            message_file.write_text(message)
+            check = subprocess.run([sys.executable, str(COMMIT_CHECK), str(message_file)], capture_output=True)
+            if check.returncode != 0:
+                refused.append(f"{sha[:10]} {message.strip().splitlines()[0] if message.strip() else '(empty)'}")
+    return refused
 
 
 MAX_SCAN = 20000
@@ -357,6 +385,8 @@ def main():
         problem = isolation_problem(args.cwd)
         if problem:
             die(EXIT_USAGE, f"{problem}; give this seat its own git worktree, or a copy without .git outside any repo")
+        if not COMMIT_CHECK.is_file():
+            die(EXIT_USAGE, f"commit message check not found: {COMMIT_CHECK}")
 
     brief = args.brief.read_text()
     try:
@@ -375,6 +405,7 @@ def main():
     # not leave the CLI running; SIGINT already raises KeyboardInterrupt.
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, lambda signum, _frame: sys.exit(128 + signum))
+    before = head(args.cwd)
     (run_gpt if args.vendor == "gpt" else run_gemini)(args, brief)
 
     report = [f"ok {args.vendor} {args.model} {args.effort} -> {args.out} ({args.out.stat().st_size} bytes)"]
@@ -382,6 +413,13 @@ def main():
     if status.returncode == 0:
         changed = status.stdout.strip()
         report.append(f"git status in {args.cwd}:\n{changed}" if changed else f"git status in {args.cwd}: clean")
+    refused = unlabeled_commits(args.cwd, before) if args.vendor == "gemini" or args.write else []
+    if refused:
+        die(EXIT_COMMIT_MESSAGE, "\n".join([
+            *report,
+            "these seat commits lack the 验证/回滚 lines; reword them before merging:",
+            *refused,
+        ]))
     print("\n".join(report))
     if inner_status:
         write_status(0, "\n".join(report))
