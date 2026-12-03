@@ -34,7 +34,7 @@
   3. 跑一下就能定的分歧，做原型对比，不问我
   4. 拆成能各自验证的小单元，做一个、验一个、commit 一个；bug 的失败复现（测试或脚本）先于修复提交。主线程可以自己写；跨模块、能并行的部分才派子代理
   5. 在对应的界面上验：改页面就在运行中的应用里操作，改性能就比前后数字；「不确定」或在别的界面上验过都不算通过
-  6. 提交前用 `~/.claude/skills/deslop` 过一遍 diff；按仓库的合入方式交付（shift：`land`）
+  6. 提交前用 `~/.claude/skills/deslop` 过一遍 diff；不开 PR，由主线程直接合入本地 main（仓库有自己的合入方式就用它，shift：`land`），不 push；本地 main 要不要 push 由我判断
 
 ## 分级（按能不能回滚）
 
@@ -97,7 +97,7 @@
   - `/no-comments` 第 5 步的编码不等我批：能在本次范围内编码的直接编码，其余按 poteto 删掉并写进汇报
   - 派子代理 / 外部席位时，brief 里的判据表就是 worker.md 说的 bar
   - 路由到 `interrogate` 的步骤都不跑（Non-negotiables 的 Contested design、Feature 第 7 步、Bug fix 第 2 步的 interrogate 扇出）：有争议的设计靠判据表和真实流程验证兜底。我点名 `/interrogate` 时照跑
-  - 仓库有自己的合入方式时（shift：`land` skill，只合本地 main、不 push），用它代替 Opening a PR / Babysit / Shipping 和 worker.md 的开 PR：照仓库规则等我认可后由主线程合入，做完不自动合。仓库没有时照 poteto 开 PR，push 功能分支前先问我
+  - 不开 PR：Opening a PR / Babysit / Shipping 和 worker.md 的开 PR 一律换成由主线程直接合入本地 main。仓库有自己的合入方式就用它，合入时机也照它的规则（shift：`land` skill，我认可实装结果后合）。主线程和子代理都不 push；本地 main 要不要 push 由我判断
   - multi-phase-plan 的 plan、show-me-your-work 的 decisions.tsv 写到不进版本库的位置，不照 figure-it-out 提交进 PR；shift 用主仓的 `/Users/l/Documents/workspace/shift/.claude/audits/plans/`（已 gitignore，不随 worktree 清理消失）
   - 回复：五段汇报放最前；poteto 要求的原则说明和 playbook 的 Reply 内容放在五段之后
 - 工具对应：poteto 说的 control-ui / control-cli，仓库有自己的验证 skill 就用它（shift：`verify`），没有就读 `~/.claude/plugins/marketplaces/cursor-plugins/cursor-team-kit/skills/<名>/SKILL.md` 照做；`/deslop` 用 `~/.claude/skills/deslop`
