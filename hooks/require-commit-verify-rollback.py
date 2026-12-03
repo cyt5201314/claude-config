@@ -35,7 +35,7 @@ def require_labels(message):
     missing = [name for name, pattern in REQUIRED.items() if not pattern.search(message)]
     if missing:
         print(
-            f"已拦截：commit message 缺少{'、'.join(missing)}说明（CLAUDE.md「review 与提交」）。"
+            f"已拦截：commit message 缺少{'、'.join(missing)}说明。"
             "请在正文加独立的行再提交：\n"
             "Verified: <跑了什么、结果如何>\n"
             "Rollback: <怎么撤销，如 git revert 这个提交>",

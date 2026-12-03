@@ -83,7 +83,7 @@ def on_pre_tool(data):
     if not touches_memory(data) or pass_file(data.get("session_id")).exists():
         return
     print(
-        "已拦截：用户没有在当前这条消息里批准改记忆（~/.claude/CLAUDE.md「记忆」）。"
+        "已拦截：用户没有在当前这条消息里批准改记忆。"
         "不要写记忆文件。把候选列进本轮汇报的「需要你决定」：每条写拟记内容、作用域（项目 / 全局）、"
         "依据（用户原话，或标「推断」）。用户回「记 1、3」这类话之后再写。",
         file=sys.stderr,

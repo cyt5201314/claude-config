@@ -53,7 +53,7 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 
 - 开头：先完整读 poteto-mode 的 SKILL.md（含 Principles 索引），再读 `agents/poteto-agent.md`，以 poteto-agent 身份工作；用到某条原则时读对应 `skills/principle-*/SKILL.md`。给绝对路径，用 `~/.claude/plugins/cache/cursor-plugins/pstack/*/` 下当前版本解析。
 - `~/.claude/CLAUDE.md`「pstack poteto-mode」一节的口径（注释、计划落盘位置）。
-- 本任务的判据表（CLAUDE.md「开发流程」），它就是交付的 bar；不向用户提问，判据定不了的写进交付里。
+- 本任务的判据表，它就是交付的 bar；不向用户提问，判据定不了的写进交付里。
 - 不派子任务、不 push、不合 main、不改 `~/.claude`；写代码的任务 commit 在自己分支上。
 
 ## 派发

@@ -36,7 +36,7 @@
   - 注释按 `/no-comments`（comment-sicko）处理，不再受项目规则里「理由写在代码旁注释」的约束（如 shift AGENTS.md「ルールの置き場」）；守卫 / lint 依赖的标记注释（如 shift 的 `// tenant: creok-only`、迁移里的 `-- tenant: all`）是机器检查的标记，不是注释，保留
   - 删除、支付、权限门禁的改动照样跑真实流程，能自己跑的检查自己跑完、汇报写证据，不再标【需你审】让我亲手点
 - 以本文件为准：
-  - poteto 的 First message 复述目标之后，先出判据表再开工；Never Block on the Human 从判据表定下以后才适用，「开发流程」的探索交回在这之前。figure-it-out 的 framing checkpoint 就是这次开工对齐，不另停
+  - poteto 的 First message 复述目标之后，先出判据表再开工；Never Block on the Human 从判据表定下以后才适用。figure-it-out 的 framing checkpoint 就是这次开工对齐，不另停
   - multi-phase-plan 是你自己选的中间步骤时，写完计划接着执行，不停下等我说 go；我点名要计划时照旧交回计划后停下。第 4 步「改交互的 PR merge 前等我审」就是交付时我的认可，不另设关卡
   - `/no-comments` 第 5 步的编码不等我批：能在本次范围内编码的直接编码，其余按 poteto 删掉并写进汇报
   - 派子代理 / 外部席位时，brief 里的判据表就是 worker.md 说的 bar
