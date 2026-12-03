@@ -64,8 +64,16 @@ curl -fsSL https://raw.githubusercontent.com/cyt5201314/claude-config/main/cloud
 
 `skills/` 下每个目录整包装到云端的 `~/.claude/skills/<名字>`（下载仓库 tarball，同名目录先删再放）。现有：`yomiyasu`（日语推敲，上游 nanaism，MIT）、`kien-mode`（本人的工作方式，只在敲 `/kien-mode` 时加载）、`sharpen` / `reframe`（pstack 同名 skill 的中文版）。本机 `~/.claude/skills/yomiyasu` 是指向 `skills/yomiyasu` 的软链接，改 skill = 改这里再 `git push`。
 
+pstack 也由 `cloud-setup.sh` 装：`rules/pstack-*.md` 放到 `~/.claude/rules/`，`deslop` 放到 `~/.claude/skills/deslop`，插件本体用 `claude plugin install pstack@cursor-plugins --scope user`。云端不认仓库 `.claude/settings.json` 里声明的 marketplace，本机装的插件也不会带过去，所以只能在 setup script 里装。setup 日志最后一行说明结果：
+
+- `pstack: plugin`：装成了插件，命令是 `/pstack:poteto-mode`，和本机一致。
+- `pstack: unprefixed`：没有 `claude` CLI 或克隆失败，改从 `cursor/plugins` 的 tarball 把 skill 和 agent 直接放进 `~/.claude`，命令是 `/poteto-mode`，没有前缀。`CLAUDE.md` 里按 `/pstack:*` 写的规则这时对不上名字。
+- `pstack: failed`：两条路都没通，其余安装不受影响。
+
+本机 `~/.claude/skills` 里其余的 skill（TikTok 投稿、TikTok Shop、Paseo、Orca 等）不同步：依赖本机的 app 或登录态（2026-12-03 定）。
+
 环境快照最多缓存约 7 天；push 后要立刻生效，就改一下 setup script 里的任意注释触发重建。
-新会话里 `/context` 能看到 `/root/.claude/CLAUDE.md`，`git config --global core.hooksPath` 输出 `/root/.claude/git-hooks`，且 `ls ~/.claude/skills` 列出 `yomiyasu` 即生效。
+新会话里 `/context` 能看到 `/root/.claude/CLAUDE.md`，`git config --global core.hooksPath` 输出 `/root/.claude/git-hooks`，且 `ls ~/.claude/skills` 列出 `yomiyasu` 即生效。pstack 看 `claude plugin list` 有没有 `pstack@cursor-plugins`。
 
 ## 验证
 

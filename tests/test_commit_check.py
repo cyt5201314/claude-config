@@ -123,6 +123,61 @@ def tree_diff(a, b):
     ]
 
 
+CLAUDE_STUB = """#!/bin/bash
+# 假的 claude CLI：只做真 CLI 会在磁盘上留下的两件事，并记下收到的参数
+echo "$*" >> "$HOME/claude-calls.log"
+case "$2 $3" in
+  "marketplace add")
+    mkdir -p "$HOME/.claude/plugins/marketplaces/cursor-plugins/cursor-team-kit/skills/deslop"
+    echo "cloned deslop" > "$HOME/.claude/plugins/marketplaces/cursor-plugins/cursor-team-kit/skills/deslop/SKILL.md" ;;
+  "install pstack@cursor-plugins")
+    mkdir -p "$HOME/.claude/plugins/cache/cursor-plugins/pstack/1.0.0/skills/poteto-mode" ;;
+esac
+"""
+
+
+def pstack_cases(tmp, home, env, script):
+    """pstack 的三种结局：没有 CLI 走无前缀、有 CLI 装成插件、两条路都不通也不拖垮其余安装。"""
+    claude = home / ".claude"
+    installed_rules = sorted(p.name for p in (claude / "rules").glob("*.md"))
+    expected_rules = sorted(p.name for p in (ROOT / "rules").glob("pstack-*.md"))
+    report(installed_rules == expected_rules and expected_rules, f"cloud-setup installs only pstack rules {installed_rules}")
+    report((claude / "skills/poteto-mode/SKILL.md").read_text() == "upstream poteto-mode\n", "unprefixed: pstack skill installed")
+    report((claude / "agents/poteto-agent.md").read_text() == "upstream agent\n", "unprefixed: pstack agent installed")
+    report((claude / "skills/deslop/SKILL.md").read_text() == "upstream deslop\n", "unprefixed: deslop installed")
+    report(
+        (claude / "plugins/marketplaces/cursor-plugins/cursor-team-kit/skills/control-ui/SKILL.md").is_file(),
+        "unprefixed: cursor-team-kit at the path CLAUDE.md names",
+    )
+    report(
+        (claude / "skills/sharpen/SKILL.md").read_text() == (ROOT / "skills/sharpen/SKILL.md").read_text(),
+        "unprefixed: 中文版 sharpen 盖过 pstack 的同名 skill",
+    )
+
+    plugin_home = tmp / "plugin-home"
+    (plugin_home / "bin").mkdir(parents=True)
+    stub = plugin_home / "bin/claude-stub"
+    stub.write_text(CLAUDE_STUB)
+    stub.chmod(0o755)
+    plugin_env = {**env, "HOME": str(plugin_home), "CLAUDE_BIN": str(stub), "PSTACK_TARBALL": "file:///nonexistent.tar.gz"}
+    result = subprocess.run(["bash"], input=script, capture_output=True, text=True, env=plugin_env)
+    report(result.returncode == 0 and "pstack: plugin" in result.stdout, f"plugin: reports plugin mode {result.stderr.strip()}")
+    calls = (plugin_home / "claude-calls.log").read_text().splitlines()
+    report(
+        calls == ["plugin marketplace add cursor/plugins", "plugin install pstack@cursor-plugins --scope user"],
+        f"plugin: CLI called with user scope {calls}",
+    )
+    report(not (plugin_home / ".claude/skills/poteto-mode").exists(), "plugin: no unprefixed copy of pstack skills")
+    report((plugin_home / ".claude/skills/deslop/SKILL.md").read_text() == "cloned deslop\n", "plugin: deslop from marketplace clone")
+
+    broken_home = tmp / "broken-home"
+    broken_home.mkdir()
+    broken_env = {**env, "HOME": str(broken_home), "PSTACK_TARBALL": "file:///nonexistent.tar.gz"}
+    result = subprocess.run(["bash"], input=script, capture_output=True, text=True, env=broken_env)
+    report(result.returncode == 0 and "pstack: failed" in result.stderr, "broken: pstack failure is reported, exit still 0")
+    report((broken_home / ".claude/skills/yomiyasu/SKILL.md").is_file(), "broken: own skills still installed")
+
+
 def cloud_setup_cases(tmp):
     """用临时 HOME 和 file:// 地址模拟 setup script，跑两遍确认可重复。"""
     home = tmp / "home"
@@ -130,17 +185,36 @@ def cloud_setup_cases(tmp):
     tarball = tmp / "claude-config.tar.gz"
     with tarfile.open(tarball, "w:gz") as tar:   # 和 codeload 一样：最外层一个「仓库名-分支」目录
         tar.add(ROOT / "skills", arcname="claude-config-main/skills")
+        tar.add(ROOT / "rules", arcname="claude-config-main/rules")
+    plugins = tmp / "plugins-main"
+    pstack_files = {
+        "harness/pstack/claude-code/skills/poteto-mode/SKILL.md": "upstream poteto-mode\n",
+        "harness/pstack/claude-code/skills/sharpen/SKILL.md": "upstream sharpen\n",
+        "harness/pstack/claude-code/agents/poteto-agent.md": "upstream agent\n",
+        "cursor-team-kit/skills/deslop/SKILL.md": "upstream deslop\n",
+        "cursor-team-kit/skills/control-ui/SKILL.md": "upstream control-ui\n",
+    }
+    for rel, text in pstack_files.items():
+        (plugins / rel).parent.mkdir(parents=True, exist_ok=True)
+        (plugins / rel).write_text(text)
+    pstack_tarball = tmp / "plugins.tar.gz"
+    with tarfile.open(pstack_tarball, "w:gz") as tar:
+        tar.add(plugins, arcname="plugins-main")
     env = {
         **os.environ,
         "HOME": str(home),
         "CLAUDE_CONFIG_RAW": ROOT.as_uri(),
         "CLAUDE_CONFIG_TARBALL": tarball.as_uri(),
+        "PSTACK_TARBALL": pstack_tarball.as_uri(),
+        "CLAUDE_BIN": "no-such-claude-cli",
     }
     env.pop("GIT_CONFIG_GLOBAL", None)
     script = (ROOT / "cloud-setup.sh").read_text()
     for attempt in (1, 2):
         result = subprocess.run(["bash"], input=script, capture_output=True, text=True, env=env)
         report(result.returncode == 0, f"cloud-setup run {attempt} exit 0 {result.stderr.strip()}")
+        report("pstack: unprefixed" in result.stdout, f"cloud-setup run {attempt} without CLI reports unprefixed pstack")
+    pstack_cases(tmp, home, env, script)
     report((home / ".claude/CLAUDE.md").read_text() == (ROOT / "CLAUDE.md").read_text(), "cloud-setup installs CLAUDE.md")
     installed = home / ".claude/git-hooks/commit-msg"
     report(os.access(installed, os.X_OK), "cloud-setup installs executable commit-msg")
