@@ -36,7 +36,16 @@ printf '/*\n!/.gitignore\n!/*/\n/*/*\n!/*/memory/\n' > ~/.claude/projects/.gitig
   - `pstack-external.md`：本机会话里给方案 / review 面板加 GPT、Gemini 席位，例行小改交给 `gpt-6.2-sol`、结果验证交给 `gemini-4-neon`，都经 `pstack-ext/seat.py` 调本机 CLI。
   - `skills/sharpen`、`skills/reframe`：pstack 同名 skill 的中文版（原版写的是英文，跑出来的改写提示词也是英文）。敲 `/sharpen`、`/reframe` 走中文版，`/pstack:sharpen`、`/pstack:reframe` 仍是原版。pstack 升级后 `tests/test_pstack_zh.py` 报原文变了，就对照新原文重译，再更新测试里的版本和 hash。
   - `ui-copy.md`：做 UI 时文案默认少写，交付前按六类删掉或下沉辅助小字（不限 pstack，所有会话都读）；有界面的项目接 `ui-copy-check/check.mjs`。
-  - `pstack-web.md`：跑 pstack 改前端 / UI 前先用 modern-web-guidance 查现代原生 API（本机 skill 在 `~/.agents/skills/modern-web-guidance`，不在本仓库）。
+  - `pstack-web.md`：跑 pstack 改前端 / UI 前先过 modern-web-guidance skill（本机 skill 在 `~/.agents/skills/modern-web-guidance`，不在本仓库），外加 Baseline、复用项目封装、iOS Safari 三条口径。
+  - `pstack.md`：常驻的一句兜底——跑 pstack 而上下文里没有 pstack 规则时先自己读。
+- `rules/pstack-*.md` 按需加载：只在跑 `/pstack:*` 时适用，本机会话开头不加载。
+  - `~/.claude/settings.json` 的 `claudeMdExcludes` 排除这几个文件；文件留在原路径，`/pstack:setup-pstack` 照旧重写 `pstack-models.md`。
+  - `hooks/pstack-rules.py` 在开跑时把它们注入上下文：敲 `/pstack:*`（UserPromptSubmit）、模型自己调 `pstack:*` skill（PostToolUse `Skill`）、跑了 pstack 的会话派子代理（SubagentStart）、压缩之后（SessionStart `compact`）。
+  - `pstack-poteto-mode.md`：poteto-mode 和本机规则冲突时谁优先（原来是 `CLAUDE.md` 的一节）。
+  - 一个 hook 的输出超过 10,000 字符会被 Claude Code 换成 2KB 预览加文件路径（2.1.335 实测），所以规则按文件装成 2 段、每段最多 9,500 字符，settings.json 里每个时机注册两次：`pstack-rules.py` 出第 1 段，`pstack-rules.py 1` 出第 2 段。两段都放不下的文件只会被列成要读的文件，测试报错。
+  - 新加的 `rules/pstack-<名>.md` 自动走这条路；不想按需加载的规则不要用 `pstack-` 前缀。
+  - 云端不跑用户级 hook，也没有这份 settings，`cloud-setup.sh` 放进 `~/.claude/rules/` 的文件照旧每个会话都加载。
+  - 测试：`python3 tests/test_pstack_rules.py`（含本机 settings.json 的接线检查）。
 - `~/.claude/pstack-ext` → `pstack-ext/`：`seat.py` 用 T3 Code 装在 `~/.t3/tools` 下的 Codex / Antigravity CLI 跑一个外部席位，复用它们的登录；Gemini 席位和带 `--write` 的 GPT 席位拒绝在仓库主 checkout 里跑。
 
 新机器：
@@ -49,7 +58,16 @@ ln -s $R/skills/yomiyasu ~/.claude/skills/yomiyasu
 ln -s $R/skills/kien-mode ~/.claude/skills/kien-mode
 ln -s $R/skills/sharpen ~/.claude/skills/sharpen
 ln -s $R/skills/reframe ~/.claude/skills/reframe
+ln -s $R/hooks/pstack-rules.py ~/.claude/hooks/pstack-rules.py
 ```
+
+再在 `~/.claude/settings.json` 里加（`<home>` 换成实际路径；两个写法都要，规则目录是软链接）：
+
+```json
+"claudeMdExcludes": ["<home>/.claude/rules/pstack-*.md", "<home>/Documents/workspace/claude-config/rules/pstack-*.md"]
+```
+
+并把 `/usr/bin/python3 ~/.claude/hooks/pstack-rules.py` 和 `/usr/bin/python3 ~/.claude/hooks/pstack-rules.py 1` 两条都注册到 `UserPromptSubmit`、`PostToolUse`（matcher `Skill`）、`SubagentStart`、`SessionStart`（matcher `compact|clear`）。接没接好跑 `python3 tests/test_pstack_rules.py`。
 
 ## 云端
 
@@ -82,4 +100,5 @@ python3 tests/test_commit_check.py
 python3 tests/test_seat.py          # 外部席位脚本的参数和隔离检查，不联网
 python3 tests/test_seat.py --live   # 另外真的让 GPT、Gemini 各审一段埋了 bug 的代码（花额度）
 python3 tests/test_pstack_zh.py         # 中文版 sharpen / reframe 的原文有没有随 pstack 升级变掉
+python3 tests/test_pstack_rules.py      # pstack 规则的按需注入，和本机 settings.json 的接线
 ```
