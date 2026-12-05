@@ -8,12 +8,14 @@
 
 `~/.claude/hooks/require-commit-verify-rollback.py` 也是软链接，指向 `hooks/` 下的同名文件，在 `~/.claude/settings.json` 里注册成 PreToolUse Bash hook。
 
-### 记忆闸门
+### 记忆护栏
 
-`hooks/memory-gate.py`：用户在当前这条消息里批准（「记住」「记 1、3」「把第 2 条记忆删掉」等），才能改 `~/.claude/projects/*/memory/`；否则拦下，让模型把候选写进汇报。批准过的改动自动 commit 到本地记忆仓库，message 里带会话 id 和用户批准时的原话。
+`hooks/memory-gate.py`：记什么由模型自己判断、自己写 `~/.claude/projects/*/memory/`，用户事后看（2026-12-05 从「当条消息批准才能写」改过来）。每次改动自动 commit 到本地记忆仓库，hook 提醒模型在汇报「结果」里列一行「记忆变化」（哪条、内容、依据、commit 号），不对就 revert。
 
-- `~/.claude/hooks/memory-gate.py` 软链接到这里，在 `~/.claude/settings.json` 的 `UserPromptSubmit`、`PreToolUse`、`PostToolUse` 各注册一次（后两个 matcher：`Write|Edit|MultiEdit|NotebookEdit|Bash`）。
-- 记忆仓库的工作区是 `~/.claude/projects`，`.gitignore` 只放行 `*/memory/`；git 目录在 `~/Documents/workspace/claude-memory.git`，不设 remote（记忆里有公司信息，本仓库是公开的）。看记录：`git -C ~/.claude/projects log -p`；撤销一次改动：`git -C ~/.claude/projects revert <commit>`。
+- `~/.claude/hooks/memory-gate.py` 软链接到这里，在 `~/.claude/settings.json` 的 `UserPromptSubmit`、`PreToolUse`、`PostToolUse` 各注册一次（后两个 matcher：`Write|Edit|MultiEdit|NotebookEdit|Bash`）。UserPromptSubmit 只记下用户最新一条消息，写进 commit message。
+- 总量上限，每个项目的 `memory/` 各算各的：条目最多 15 条（不含 `MEMORY.md`）、单条最多 25 行、合计最多 200 行。Write / Edit 先算改完的结果，超限且比原来多就拦下，让模型先合并、删除或把稳定的经验改成测试 / hook；已超限的目录照样能删、能缩。Bash 改的改完再查，超限就提醒。数字在 `memory-gate.py` 开头。
+- 新写的条目（`MEMORY.md` 除外）要有「依据：」行：用户原话，或「推断」加理由，没有就拦下。审的时候先看标「推断」的。
+- 记忆仓库的工作区是 `~/.claude/projects`，`.gitignore` 只放行 `*/memory/`；git 目录在 `~/Documents/workspace/claude-memory.git`，不设 remote（记忆里有公司信息，本仓库是公开的）。看记录：`git -C ~/.claude/projects log -p`；撤销一次改动：`git -C ~/.claude/projects revert <commit>`。`.git` 在但仓库打不开（git 目录被移走或删了）时，改记忆后 hook 会告诉模型这次没进 git；重建见下面「新机器」的第二、三条。
 - 测试：`python3 tests/test_memory_gate.py`。
 
 新机器：
