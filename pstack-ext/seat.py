@@ -10,10 +10,15 @@ T3 Code installed under ~/.t3; nothing here stores credentials.
 Exit codes: 0 ok, 2 usage or isolation guard, 4 CLI not found, 5 the CLI
 failed (auth, quota, bad model), 6 timeout, 7 the seat made commits whose
 message lacks the 验证/回滚 lines (--out is still written).
+
+When the CLI fails on the model or quota, seat.py reruns the seat once on the
+same family's alternate in FALLBACK (--no-fallback turns this off) and says so
+on stdout; exit 5 then means both models failed.
 """
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -27,6 +32,28 @@ EXIT_USAGE, EXIT_NO_CLI, EXIT_FAILED, EXIT_TIMEOUT, EXIT_COMMIT_MESSAGE = 2, 4, 
 # The same check Claude Code's PreToolUse hook and the cloud commit-msg hook run;
 # a CLI seat commits outside both, so seat.py runs it on what the seat committed.
 COMMIT_CHECK = Path(__file__).resolve().parent.parent / "hooks" / "require-commit-verify-rollback.py"
+
+
+# Same family only: a different family would change what a panel's diversity
+# or a cross-family judge is counting on.
+FALLBACK = {
+    "gpt-6.2-astra": "gpt-6.2-sol",
+    "gpt-6.2-sol": "gpt-6.2-astra",
+    "gemini-4-carbon": "gemini-4-neon",
+    "gemini-4-neon": "gemini-4-carbon",
+}
+# Failures another model of the family may not hit. Login, network and other
+# CLI errors would fail the alternate the same way, so they are not retried.
+MODEL_OR_QUOTA = re.compile(
+    r"quota|rate.?limit|\b429\b|resource.?exhausted|usage.?limit|capacity|overloaded"
+    r"|model\b[^\n]{0,80}\b(?:not found|not supported|unsupported|unknown|invalid|does not exist|unavailable|not available)"
+    r"|(?:unknown|invalid|unsupported) model|access to (?:the )?model",
+    re.I,
+)
+
+
+class SeatFailed(Exception):
+    """The CLI ran but gave no result; the message carries its error tail."""
 
 
 def die(code, message):
@@ -185,7 +212,7 @@ def run_gpt(args, brief):
     result = run(cmd, args.cwd, brief, args.timeout)
     if result.returncode != 0 or not args.out.is_file() or not args.out.read_text().strip():
         tail = "\n".join((result.stderr or result.stdout).strip().splitlines()[-5:])
-        die(EXIT_FAILED, f"codex exit {result.returncode}\n{tail}")
+        raise SeatFailed(f"codex exit {result.returncode}\n{tail}")
 
 
 def run_gemini(args, brief):
@@ -202,10 +229,10 @@ def run_gemini(args, brief):
         payload = json.loads(result.stdout)
     except json.JSONDecodeError:
         tail = "\n".join((result.stderr or result.stdout).strip().splitlines()[-5:])
-        die(EXIT_FAILED, f"antigravity exit {result.returncode}, no JSON result\n{tail}")
+        raise SeatFailed(f"antigravity exit {result.returncode}, no JSON result\n{tail}")
     response = (payload.get("response") or "").strip()
     if result.returncode != 0 or payload.get("status") != "SUCCESS" or not response:
-        die(EXIT_FAILED, f"antigravity exit {result.returncode}, status {payload.get('status')}: {str(payload)[:400]}")
+        raise SeatFailed(f"antigravity exit {result.returncode}, status {payload.get('status')}: {str(payload)[:400]}")
     args.out.write_text(response + "\n")
 
 
@@ -219,6 +246,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--write", action="store_true", help="gpt only: let the seat edit files and run commands in --cwd")
     parser.add_argument("--timeout", type=int, default=1500, help="seconds (default 1500)")
+    parser.add_argument("--no-fallback", action="store_true", help="do not rerun on FALLBACK after a model or quota error")
     args = parser.parse_args()
 
     args.cwd, args.brief, args.out = args.cwd.resolve(), args.brief.resolve(), args.out.resolve()
@@ -258,9 +286,23 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, lambda signum, _frame: sys.exit(128 + signum))
     before = head(args.cwd)
-    (run_gpt if args.vendor == "gpt" else run_gemini)(args, brief)
+    run_seat = run_gpt if args.vendor == "gpt" else run_gemini
+    report = []
+    try:
+        run_seat(args, brief)
+    except SeatFailed as failure:
+        alternate = FALLBACK.get(args.model)
+        if args.no_fallback or not alternate or not MODEL_OR_QUOTA.search(str(failure)):
+            die(EXIT_FAILED, str(failure))
+        print(f"seat.py: {args.model} failed on the model or quota, rerunning on {alternate}\n{failure}", file=sys.stderr)
+        report.append(f"fell back from {args.model} to {alternate} (model or quota error)")
+        args.model = alternate
+        try:
+            run_seat(args, brief)
+        except SeatFailed as second:
+            die(EXIT_FAILED, f"{alternate} failed too\n{second}")
 
-    report = [f"ok {args.vendor} {args.model} {args.effort} -> {args.out} ({args.out.stat().st_size} bytes)"]
+    report.append(f"ok {args.vendor} {args.model} {args.effort} -> {args.out} ({args.out.stat().st_size} bytes)")
     status = git(args.cwd, "status", "--short")
     if status.returncode == 0:
         changed = status.stdout.strip()

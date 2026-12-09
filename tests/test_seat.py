@@ -20,8 +20,12 @@ BRIEF = (
 )
 # STUB_MODE=hang: leave a grandchild running and record its pid in $STUB_PID.
 # STUB_MODE=orphan: exit at once but leave a child holding stdout.
+# STUB_FAIL_MODELS: space-separated models that fail with $STUB_FAIL_TEXT.
+# Each call appends its model to $STUB_CALLED.
 CODEX_STUB = """#!/bin/sh
-touch "$STUB_CALLED"
+for a in "$@"; do [ "$prev" = -m ] && model=$a; prev=$a; done
+echo "$model" >> "$STUB_CALLED"
+case " $STUB_FAIL_MODELS " in *" $model "*) cat >/dev/null; echo "$STUB_FAIL_TEXT" >&2; exit 1;; esac
 if [ "$STUB_MODE" = hang ]; then sleep 60 & echo $! > "$STUB_PID"; wait; fi
 if [ "$STUB_MODE" = orphan ]; then sleep 60 & echo $! > "$STUB_PID"; exit 0; fi
 cat >/dev/null
@@ -31,8 +35,10 @@ echo STUB_GPT > "$out"
 """
 # Reads stdin to EOF first, so it only returns promptly when seat.py closes stdin.
 ANTIGRAVITY_STUB = """#!/bin/sh
-touch "$STUB_CALLED"
+for a in "$@"; do [ "$prev" = --model ] && model=${a%-*}; prev=$a; done
+echo "$model" >> "$STUB_CALLED"
 cat >/dev/null
+case " $STUB_FAIL_MODELS " in *" $model "*) echo '{"status":"ERROR","error":"'"$STUB_FAIL_TEXT"'"}'; exit 1;; esac
 echo '{"status":"SUCCESS","response":"STUB_GEMINI"}'
 """
 failures = []
@@ -148,6 +154,36 @@ def main():
         r = seat("gpt", "--cwd", tree, *base, "--write",
                  env={**stub, "STUB_COMMIT_MSG": "fix add\n\nVerified: ran calc\nRollback: git revert"})
         check("a seat commit with 验证/回滚 lines passes", r.returncode == 0, f"exit {r.returncode}\n{r.stdout}{r.stderr}")
+
+        def fallback(name, vendor, model, *extra, fail, text, code, calls, expect_out=None, needle=""):
+            out.unlink(missing_ok=True)
+            called.unlink(missing_ok=True)
+            cwd = tree if vendor == "gemini" else repo
+            r = seat(vendor, "--cwd", cwd, "--model", model, "--effort", "low", "--brief", brief, "--out", out, *extra,
+                     env={**stub, "STUB_FAIL_MODELS": fail, "STUB_FAIL_TEXT": text})
+            models = called.read_text().split() if called.is_file() else []
+            got = out.read_text() if out.is_file() else ""
+            check(name, r.returncode == code and models == calls and (expect_out is None or expect_out in got)
+                  and needle in r.stdout + r.stderr, f"exit {r.returncode}, calls {models}\n{r.stdout}{r.stderr}")
+
+        fallback("gpt quota error reruns once on the same-family alternate", "gpt", "gpt-6.2-astra",
+                 fail="gpt-6.2-astra", text="ERROR: You exceeded your current quota", code=0,
+                 calls=["gpt-6.2-astra", "gpt-6.2-sol"], expect_out="STUB_GPT", needle="fell back from gpt-6.2-astra to gpt-6.2-sol")
+        fallback("gemini quota error reruns once on the same-family alternate", "gemini", "gemini-4-carbon",
+                 fail="gemini-4-carbon", text="RESOURCE_EXHAUSTED", code=0,
+                 calls=["gemini-4-carbon", "gemini-4-neon"], expect_out="STUB_GEMINI", needle="fell back")
+        fallback("an unknown model name also falls back", "gpt", "gpt-6.2-sol",
+                 fail="gpt-6.2-sol", text="error: model gpt-6.2-sol is not supported", code=0,
+                 calls=["gpt-6.2-sol", "gpt-6.2-astra"], expect_out="STUB_GPT")
+        fallback("a login error is not retried (exit 5)", "gpt", "gpt-6.2-astra",
+                 fail="gpt-6.2-astra", text="Not logged in. Run codex login", code=5, calls=["gpt-6.2-astra"])
+        fallback("--no-fallback exits 5 after one call", "gpt", "gpt-6.2-astra", "--no-fallback",
+                 fail="gpt-6.2-astra", text="rate limit reached", code=5, calls=["gpt-6.2-astra"])
+        fallback("both models failing exits 5 and says so", "gpt", "gpt-6.2-astra",
+                 fail="gpt-6.2-astra gpt-6.2-sol", text="quota exceeded", code=5,
+                 calls=["gpt-6.2-astra", "gpt-6.2-sol"], needle="failed too")
+        fallback("a model outside FALLBACK is not retried", "gpt", "gemini-4-hydrogen",
+                 fail="gemini-4-hydrogen", text="quota exceeded", code=5, calls=["gemini-4-hydrogen"])
 
         proc = subprocess.Popen(
             [sys.executable, str(SEAT), "gemini", "--cwd", str(tree), *map(str, base)],

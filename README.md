@@ -8,6 +8,8 @@
 
 `~/.claude/hooks/require-commit-verify-rollback.py` 也是软链接，指向 `hooks/` 下的同名文件，在 `~/.claude/settings.json` 里注册成 PreToolUse Bash hook。
 
+`~/.claude/hooks/block-subagent-git.py` 同样软链接到 `hooks/`，同样注册成 PreToolUse Bash hook：子代理里的 git 写操作（stash、checkout、commit、push 等）一律拦下，主线程不受影响。来由：2026-08 一个子代理 `git stash` 后没还原，吞掉了主线程未提交的改动。新机器：`ln -s ~/Documents/workspace/claude-config/hooks/block-subagent-git.py ~/.claude/hooks/block-subagent-git.py`，再在 settings.json 的 PreToolUse `Bash` 下注册 `/usr/bin/python3 ~/.claude/hooks/block-subagent-git.py`。测试：`python3 tests/test_block_subagent_git.py`。
+
 ### 记忆护栏
 
 `hooks/memory-gate.py`：记什么由模型自己判断、自己写 `~/.claude/projects/*/memory/`，用户事后看（2026-12-05 从「当条消息批准才能写」改过来）。每次改动自动 commit 到本地记忆仓库，hook 提醒模型在汇报「结果」里列一行「记忆变化」（哪条、内容、依据、commit 号），不对就 revert。
@@ -99,6 +101,7 @@ pstack 也由 `cloud-setup.sh` 装：`rules/pstack-*.md` 放到 `~/.claude/rules
 
 ```bash
 python3 tests/test_commit_check.py
+python3 tests/test_block_subagent_git.py
 python3 tests/test_seat.py          # 外部席位脚本的参数和隔离检查，不联网
 python3 tests/test_seat.py --live   # 另外真的让 GPT、Gemini 各审一段埋了 bug 的代码（花额度）
 python3 tests/test_pstack_zh.py         # 中文版 sharpen / reframe 的原文有没有随 pstack 升级变掉

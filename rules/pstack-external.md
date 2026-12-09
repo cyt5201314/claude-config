@@ -17,7 +17,7 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 
 ## 例行小改和结果验证
 
-这两个角色整个换成外部席位，不再跑 `pstack-models.md` 里的 `swarm workers: inherit-parent`（2026-12-02 用户定）：
+这两个角色派出去时用外部席位，不再跑 `pstack-models.md` 里的 `swarm workers: inherit-parent`（2026-12-02 用户定）。派不派由你判断（2026-12-09 用户定，原来是一律派）：开 worktree、写 brief、等 CLI 的开销比活本身大时主线程直接做，比如主线程已经读过相关代码的一两处小改，或者验证只是跑一条现成的测试 / 命令看结果。改动跨多个文件、或验证要独立复现和探查时再派，跨家族的眼睛这时才值回开销。
 
 - 例行、机械的小改（poteto-mode 的 trivial mechanical edits，即 `swarm workers`）：`gpt-6.2-sol xhigh`，加 `--write`，`--cwd` 是它自己的 worktree，commit 在自己分支上。
 - 结果验证（poteto-mode 的 Verification，原来跟 `swarm workers` 同一个模型）：`gemini-4-neon high`，`--cwd` 是被验分支的独立 worktree。要在 Browser pane 或 iOS Simulator 里操作的验证，席位做不了，由主线程做。
@@ -27,7 +27,7 @@ pstack 的 Claude Code 适配文档把非 Claude 的值降成会话模型，等�
 
 ## 读大文件、日志、调研
 
-主线程不自己读大文件、长日志，也不自己做多文件调研；交给外部席位读，主线程只收摘要（2026-12-02 用户定）：
+大文件、长日志、多文件调研可以交给外部席位读，主线程只收摘要（2026-12-02 用户定；2026-12-09 改成由你判断，原来是一律交）。值得交的是读完会占掉主线程大量上下文、而主线程只需要结论的：上千行的日志、横扫多个目录或仓库的调研。主线程要据此改代码、反正得亲自看原文的，或者只需看几十行的，自己读，不要先交出去再读一遍。交出去时：
 
 - `gpt-6.2-sol high`，默认只读，`--cwd` 用要读的仓库即可。掉线时换 `gemini-4-hydrogen high`（`--cwd` 照下面 Gemini 的隔离要求），这是本角色的顺位，不算擅自换家族。
 - brief 要求每条结论附 `文件:行号`；主线程对会据此行动的结论抽查一两条再用。
@@ -81,8 +81,8 @@ python3 ~/.claude/pstack-ext/seat.py gemini --model gemini-4-hydrogen --effort h
 
 ## 退出码
 
-`0` 成功；`2` 参数或隔离检查不过；`4` 找不到 CLI；`5` CLI 报错（登录、额度、模型名）；`6` 超时（默认 1500 秒，`--timeout` 改）；`7` 席位做了 commit，但 message 缺验证 / 回滚行（`--out` 照常写好）。
+`0` 成功；`2` 参数或隔离检查不过；`4` 找不到 CLI；`5` CLI 报错（登录等其他错误，或模型 / 额度错误换过同家族备选仍失败）；`6` 超时（默认 1500 秒，`--timeout` 改）；`7` 席位做了 commit，但 message 缺验证 / 回滚行（`--out` 照常写好）。
 
 `7` 不算掉线：席位的产出照常用，主线程合入前把 stderr 列出的提交改写成带 `Verified:` / `Rollback:` 行的 message（2026-12-03 用户定）。
 
-`5` 且 stderr 显示是模型或额度错误：先换同家族备选重跑（`gpt-6.2-astra` ↔ `gpt-6.2-sol`，`gemini-4-carbon` ↔ `gemini-4-neon`）。`4`、`6`、其他原因的 `5`，或换了还失败：这个席位算掉线，照 pstack 的掉线规则继续（arena 至少留两个 runner），并在汇报里写明哪一家没出结果和退出码。不擅自换到别的家族，不用 Claude 顶替后说成外部席位。例行小改和结果验证的席位掉线时，这一步退回 `pstack-models.md` 那一行（主会话模型）做，汇报里写明是退回 Claude 做的。
+模型或额度错误时脚本自己换同家族备选重跑一次，stdout 出现 `fell back from … to …` 就在汇报里写明实际用的模型。`4`、`5`、`6`：这个席位算掉线，照 pstack 的掉线规则继续（arena 至少留两个 runner），并在汇报里写明哪一家没出结果和退出码。不擅自换到别的家族，不用 Claude 顶替后说成外部席位。例行小改和结果验证的席位掉线时，这一步退回 `pstack-models.md` 那一行（主会话模型）做，汇报里写明是退回 Claude 做的。
