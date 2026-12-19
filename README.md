@@ -17,7 +17,7 @@
 ### 规则和 skill
 
 - `~/.claude/rules` → `rules/`（整个目录软链接）。`ui-copy.md`：做 UI 时文案默认少写，交付前按六类删掉或下沉辅助小字；有界面的项目接 `ui-copy-check/check.mjs`。
-- `~/.claude/skills/yomiyasu`、`~/.claude/skills/kien-mode` 软链接到 `skills/` 下的同名目录。
+- `~/.claude/skills/yomiyasu` 软链接到 `skills/yomiyasu`。
 
 新机器：
 
@@ -25,7 +25,6 @@
 R=~/Documents/workspace/claude-config
 ln -s $R/rules ~/.claude/rules
 ln -s $R/skills/yomiyasu ~/.claude/skills/yomiyasu
-ln -s $R/skills/kien-mode ~/.claude/skills/kien-mode
 ```
 
 ## 云端
@@ -39,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/cyt5201314/claude-config/main/cloud
 
 `cloud-setup.sh` 装 `CLAUDE.md`，并把 commit 检查装成 git `commit-msg` hook（全局 `core.hooksPath`）。不走 Claude Code 的 hook：Anthropic 托管环境不跑用户级 settings 里的 hook。
 
-`skills/` 下每个目录整包装到云端的 `~/.claude/skills/<名字>`（下载仓库 tarball，同名目录先删再放）。现有：`yomiyasu`（日语推敲，上游 nanaism，MIT）、`kien-mode`（本人的工作方式，只在敲 `/kien-mode` 时加载）。本机 `~/.claude/skills/yomiyasu` 是指向 `skills/yomiyasu` 的软链接，改 skill = 改这里再 `git push`。
+`skills/` 下每个目录整包装到云端的 `~/.claude/skills/<名字>`（下载仓库 tarball，同名目录先删再放）。现有：`yomiyasu`（日语推敲，上游 nanaism，MIT）。本机 `~/.claude/skills/yomiyasu` 是指向 `skills/yomiyasu` 的软链接，改 skill = 改这里再 `git push`。
 
 本机 `~/.claude/skills` 里其余的 skill（TikTok 投稿、TikTok Shop、Paseo、Orca 等）不同步：依赖本机的 app 或登录态（2026-12-03 定）。
 
