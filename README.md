@@ -10,24 +10,6 @@
 
 `~/.claude/hooks/block-subagent-git.py` 同样软链接到 `hooks/`，同样注册成 PreToolUse Bash hook：子代理里的 git 写操作（stash、checkout、commit、push 等）一律拦下，主线程不受影响。来由：2026-08 一个子代理 `git stash` 后没还原，吞掉了主线程未提交的改动。新机器：`ln -s ~/Documents/workspace/claude-config/hooks/block-subagent-git.py ~/.claude/hooks/block-subagent-git.py`，再在 settings.json 的 PreToolUse `Bash` 下注册 `/usr/bin/python3 ~/.claude/hooks/block-subagent-git.py`。测试：`python3 tests/test_block_subagent_git.py`。
 
-### 记忆护栏
-
-`hooks/memory-gate.py`：记什么由模型自己判断、自己写 `~/.claude/projects/*/memory/`，用户事后看（2026-12-05 从「当条消息批准才能写」改过来）。每次改动自动 commit 到本地记忆仓库，hook 提醒模型在汇报「结果」里列一行「记忆变化」（哪条、内容、依据、commit 号），不对就 revert。
-
-- `~/.claude/hooks/memory-gate.py` 软链接到这里，在 `~/.claude/settings.json` 的 `UserPromptSubmit`、`PreToolUse`、`PostToolUse` 各注册一次（后两个 matcher：`Write|Edit|MultiEdit|NotebookEdit|Bash`）。UserPromptSubmit 只记下用户最新一条消息，写进 commit message。
-- 总量上限，每个项目的 `memory/` 各算各的：条目最多 15 条（不含 `MEMORY.md`）、单条最多 25 行、合计最多 200 行。Write / Edit 先算改完的结果，超限且比原来多就拦下，让模型先合并、删除或把稳定的经验改成测试 / hook；已超限的目录照样能删、能缩。Bash 改的改完再查，超限就提醒。数字在 `memory-gate.py` 开头。
-- 新写的条目（`MEMORY.md` 除外）要有「依据：」行：用户原话，或「推断」加理由，没有就拦下。审的时候先看标「推断」的。
-- 记忆仓库的工作区是 `~/.claude/projects`，`.gitignore` 只放行 `*/memory/`；git 目录在 `~/Documents/workspace/claude-memory.git`，不设 remote（记忆里有公司信息，本仓库是公开的）。看记录：`git -C ~/.claude/projects log -p`；撤销一次改动：`git -C ~/.claude/projects revert <commit>`。`.git` 在但仓库打不开（git 目录被移走或删了）时，改记忆后 hook 会告诉模型这次没进 git；重建见下面「新机器」的第二、三条。
-- 测试：`python3 tests/test_memory_gate.py`。
-
-新机器：
-
-```bash
-ln -s ~/Documents/workspace/claude-config/hooks/memory-gate.py ~/.claude/hooks/memory-gate.py
-git init --separate-git-dir ~/Documents/workspace/claude-memory.git ~/.claude/projects
-printf '/*\n!/.gitignore\n!/*/\n/*/*\n!/*/memory/\n' > ~/.claude/projects/.gitignore
-```
-
 ### UI 小字检查
 
 `ui-copy-check/check.mjs`：用本机 Chrome（headless，经 DevTools 协议，无 npm 依赖）打开项目 `ui-copy.json` 里列出的屏，量首屏 ≤13px 的文字条数（超过 `ui-copy.baseline.json` 就失败，只减不增）、同屏重复的数字、每屏禁词 / 必现词。`cdp` 字段可以接到已经在跑的浏览器或 Electron（加 `--remote-debugging-port` 启动）。测试：`node --test tests/test_ui_copy_check.mjs`。
