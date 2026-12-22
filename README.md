@@ -12,11 +12,11 @@
 
 ### UI 小字检查
 
-`ui-copy-check/check.mjs`：用本机 Chrome（headless，经 DevTools 协议，无 npm 依赖）打开项目 `ui-copy.json` 里列出的屏，量首屏 ≤13px 的文字条数（超过 `ui-copy.baseline.json` 就失败，只减不增）、同屏重复的数字、每屏禁词 / 必现词。`cdp` 字段可以接到已经在跑的浏览器或 Electron（加 `--remote-debugging-port` 启动）。测试：`node --test tests/test_ui_copy_check.mjs`。
+`ui-copy-check/check.mjs`：用本机 Chrome（headless，经 DevTools 协议，无 npm 依赖）打开项目 `ui-copy.json` 里列出的屏，量首屏 ≤13px 的文字条数（超过 `ui-copy.baseline.json` 就失败，只减不增）、同屏重复的数字、每屏禁词 / 必现词。`cdp` 字段可以接到已经在跑的浏览器或 Electron（加 `--remote-debugging-port` 启动）。用法见文件开头的注释。测试：`node --test tests/test_ui_copy_check.mjs`。
 
 ### 规则和 skill
 
-- `~/.claude/rules` → `rules/`（整个目录软链接）。`ui-copy.md`：做 UI 时文案默认少写，交付前按六类删掉或下沉辅助小字；有界面的项目接 `ui-copy-check/check.mjs`。
+- `~/.claude/rules` → `rules/`（整个目录软链接）。`ui-copy.md`：做 UI 时文案默认少写，交付前按六类删掉或下沉辅助小字。带 `paths`，只在读写界面文件（tsx / astro / html 等）时进上下文。
 - `~/.claude/skills/yomiyasu` 软链接到 `skills/yomiyasu`。
 
 新机器：
