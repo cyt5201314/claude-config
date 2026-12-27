@@ -4,11 +4,22 @@
 
 ## 本机
 
+新机器：
+
+```bash
+git clone https://github.com/cyt5201314/claude-config.git ~/Documents/workspace/claude-config
+~/Documents/workspace/claude-config/setup-mac.sh
+```
+
+`setup-mac.sh` 建好下面所有软链接，并把 hook 注册补进 `~/.claude/settings.json`。可以重复跑：装好的跳过，同名旧文件移到 `~/.claude/setup-backup-<时间>/`。新增 hook 时，在脚本的 `HOOKS` 里加一行。
+
+不会带过去的：`settings.json` 的其他设置（模型、权限、插件等）、不在本仓库的 skill、定时任务、`~/.claude/projects` 里的记忆和它的本地 git 仓库（没有这个仓库时，`memory-gate.py` 照样查上限，但不留 commit）。
+
 `~/.claude/CLAUDE.md` 是指向本仓库 `CLAUDE.md` 的软链接。改规则 = 编辑后 `git push`。
 
 `~/.claude/hooks/require-commit-verify-rollback.py` 也是软链接，指向 `hooks/` 下的同名文件，在 `~/.claude/settings.json` 里注册成 PreToolUse Bash hook。
 
-`~/.claude/hooks/block-subagent-git.py` 同样软链接到 `hooks/`，同样注册成 PreToolUse Bash hook：子代理里的 git 写操作（stash、checkout、commit、push 等）一律拦下，主线程不受影响。来由：2026-08 一个子代理 `git stash` 后没还原，吞掉了主线程未提交的改动。新机器：`ln -s ~/Documents/workspace/claude-config/hooks/block-subagent-git.py ~/.claude/hooks/block-subagent-git.py`，再在 settings.json 的 PreToolUse `Bash` 下注册 `/usr/bin/python3 ~/.claude/hooks/block-subagent-git.py`。测试：`python3 tests/test_block_subagent_git.py`。
+`~/.claude/hooks/block-subagent-git.py` 同样软链接到 `hooks/`，同样注册成 PreToolUse Bash hook：子代理里的 git 写操作（stash、checkout、commit、push 等）一律拦下，主线程不受影响。来由：2026-08 一个子代理 `git stash` 后没还原，吞掉了主线程未提交的改动。测试：`python3 tests/test_block_subagent_git.py`。
 
 ### UI 小字检查
 
@@ -18,14 +29,6 @@
 
 - `~/.claude/rules` → `rules/`（整个目录软链接）。`ui-copy.md`：做 UI 时文案默认少写，交付前按六类删掉或下沉辅助小字。带 `paths`，只在读写界面文件（tsx / astro / html 等）时进上下文。
 - `~/.claude/skills/yomiyasu` 软链接到 `skills/yomiyasu`。
-
-新机器：
-
-```bash
-R=~/Documents/workspace/claude-config
-ln -s $R/rules ~/.claude/rules
-ln -s $R/skills/yomiyasu ~/.claude/skills/yomiyasu
-```
 
 ## 云端
 
